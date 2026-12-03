@@ -7,6 +7,15 @@ Author: Raphael Pinson <raphink@gmail.com>
 About: Reference
   This lens tries to keep as close as possible to `man resolv.conf` where possible.
 
+About: SIMP changes
+  This is a modified copy of the upstream Augeas lens. Puppet loads it ahead
+  of the Resolv lens shipped with the OpenVox agent's augeas. It adds:
+  - the `no-aaaa` option (glibc 2.36);
+  - a catch-all for any other option flag, so an option this lens does not
+    list does not stop the whole file from parsing.
+  The upstream lens as of augeas 1.14.1 has neither. Delete this copy only
+  once the agent's own lens parses `no-aaaa` and unlisted option flags.
+
 About: Licence
   This file is licensed under the LGPL v2+, like the rest of Augeas.
 
@@ -104,12 +113,20 @@ let ip6_dotint =
 (* View: options
      Options values *)
 let options =
-      let options_entry = Build.key_value ("ndots"|"timeout"|"attempts")
+      let valued_keys = "ndots"|"timeout"|"attempts"
+   in let known_flags = "debug"|"rotate"|"no-check-names"
+                      |"inet6"|"ip6-bytestring"|"edns0"
+                      |"single-request"|"single-request-reopen"
+                      |"no-tld-query"|"use-vc"|"no-reload"
+                      |"trust-ad"|"no-aaaa"
+      (* Any other flag, so an option this lens does not list (such as one
+         added in a later glibc) does not stop the whole file from parsing *)
+   in let other_flag = /[a-z0-9-]+/
+                       - (valued_keys | known_flags | /(no-)?ip6-dotint/)
+   in let options_entry = Build.key_value valued_keys
                                           (Util.del_str ":") (store Rx.integer)
-                        | Build.flag ("debug"|"rotate"|"no-check-names"
-                                     |"inet6"|"ip6-bytestring"|"edns0"
-                                     |"single-request"|"single-request-reopen"
-                                     |"no-tld-query"|"use-vc"|"no-reload")
+                        | Build.flag known_flags
+                        | Build.flag other_flag
                         | ip6_dotint
 
             in Build.key_value_line_comment

@@ -168,6 +168,64 @@ describe 'resolv' do
       end
     end
 
+    context "on #{host} with options the module does not manage" do
+      # systemd-resolved writes `options edns0 trust-ad`, and newer glibc
+      # releases add options the lens has no explicit entry for (such as
+      # `strict-error`). Neither may stop the file from parsing, and
+      # options the module was not asked about must be left in place.
+      def resolv_options(host)
+        line = file_content_on(host, '/etc/resolv.conf').lines.find { |l| l.start_with?('options') }
+        line.to_s.split[1..].to_a
+      end
+
+      let(:manifest) do
+        <<~EOF
+          class { 'resolv':
+            servers       => #{servers},
+            use_nmcli     => false,
+            extra_options => #{extra_options},
+          }
+        EOF
+      end
+
+      context 'when setting trust-ad and no-aaaa' do
+        let(:extra_options) { ['trust-ad', 'no-aaaa'] }
+
+        it 'seeds options the lens must parse' do
+          on(host, %(sed -i '/^options/d' /etc/resolv.conf && echo 'options edns0 trust-ad strict-error' >> /etc/resolv.conf))
+        end
+
+        it 'applies with no errors' do
+          apply_manifest_on(host, manifest, catch_failures: true)
+        end
+
+        it 'is idempotent' do
+          apply_manifest_on(host, manifest, catch_changes: true)
+        end
+
+        it 'sets both options and keeps the unmanaged ones' do
+          expect(resolv_options(host)).to include('trust-ad', 'no-aaaa', 'edns0', 'strict-error')
+        end
+      end
+
+      context 'when removing trust-ad and no-aaaa' do
+        let(:extra_options) { ['--trust-ad', '--no-aaaa'] }
+
+        it 'applies with no errors' do
+          apply_manifest_on(host, manifest, catch_failures: true)
+        end
+
+        it 'is idempotent' do
+          apply_manifest_on(host, manifest, catch_changes: true)
+        end
+
+        it 'removes both options and keeps the unmanaged ones' do
+          expect(resolv_options(host)).not_to include('trust-ad', 'no-aaaa')
+          expect(resolv_options(host)).to include('edns0', 'strict-error')
+        end
+      end
+    end
+
     context "on #{host} setting the content directly" do
       let(:manifest) do
         <<~EOF

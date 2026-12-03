@@ -1,3 +1,9 @@
+* Wed Dec 02 2026 Hazel Caballero <hazel@sicura.us> - 1.1.1
+- Fix `resolv` failing on every run when `/etc/resolv.conf` contains an option
+  it did not recognize, such as the `trust-ad` that systemd-resolved writes;
+  options it does not manage are now left in place
+- `trust-ad` and `no-aaaa` can now be set or removed with `extra_options`
+
 * Thu Oct 08 2026 Steven Pritchard <steve@sicura.us> - 1.1.0
 - Add support for OpenVox 9
 - Update metadata.json dependency ranges from the Forge
